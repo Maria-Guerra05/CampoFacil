@@ -323,7 +323,7 @@
 
                 <strong>Total de Receitas</strong>
 
-                <h3>R$ {{ total_receitas|floatformat:2 }}</h3>
+                <h3>R$ {{ total_receitas|floatformat:"2g" }}</h3>
 
             </div>
 
@@ -332,7 +332,7 @@
 
                 <strong>Total de Despesas</strong>
 
-                <h3>R$ {{ total_despesas|floatformat:2 }}</h3>
+                <h3>R$ {{ total_despesas|floatformat:"2g" }}</h3>
 
             </div>
 
@@ -341,7 +341,7 @@
 
                 <strong>Saldo</strong>
 
-                <h3>R$ {{ saldo|floatformat:2 }}</h3>
+                <h3>R$ {{ saldo|floatformat:"2g" }}</h3>
 
             </div>
 
@@ -440,7 +440,7 @@
                             </td>
 
                             <td>
-                                R$ {{ despesa.valor|floatformat:2 }}
+                                R$ {{ despesa.valor|floatformat:"2g"}}
                             </td>
 
                         </tr>

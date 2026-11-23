@@ -32,17 +32,17 @@
 
     <div class="card">
         <span>Total de receitas</span>
-        <strong>R$ {{ total_receitas }}</strong>
+        <strong>R$ {{ total_receitas|floatformat:"2g" }}</strong>
     </div>
 
     <div class="card">
         <span>Total de despesas</span>
-        <strong>R$ {{ total_despesas }}</strong>
+        <strong>R$ {{ total_despesas|floatformat:"2g" }}</strong>
     </div>
 
     <div class="card">
         <span>Saldo</span>
-        <strong>R$ {{ saldo }}</strong>
+        <strong>R$ {{ saldo|floatformat:"2g" }}</strong>
     </div>
 
 </div>
