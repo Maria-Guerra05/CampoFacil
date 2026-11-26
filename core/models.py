@@ -84,6 +84,21 @@ class Documento(models.Model):
         on_delete=models.CASCADE,
         related_name="documentos"
     )
+    receita = models.ForeignKey(
+        Receita,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="documentos"
+    )
+
+    despesa = models.ForeignKey(
+        Despesa,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="documentos"
+    )
     nome = models.CharField(max_length=200)
     data = models.DateField()
     categoria = models.CharField(max_length=100, blank=True)

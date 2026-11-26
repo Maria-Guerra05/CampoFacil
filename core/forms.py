@@ -3,7 +3,6 @@ from django import forms
 from .models import Produtor, Receita, Despesa, Documento
 
 
-# Categorias disponíveis para receitas
 CATEGORIAS_RECEITA = [
     ("", "Selecione uma categoria"),
     ("Venda de animais", "Venda de animais"),
@@ -14,7 +13,6 @@ CATEGORIAS_RECEITA = [
 ]
 
 
-# Categorias disponíveis para despesas
 CATEGORIAS_DESPESA = [
     ("", "Selecione uma categoria"),
     ("Alimentação animal", "Alimentação animal"),
@@ -27,7 +25,6 @@ CATEGORIAS_DESPESA = [
 ]
 
 
-# Categorias disponíveis para documentos
 CATEGORIAS_DOCUMENTO = [
     ("", "Selecione uma categoria"),
     ("Nota fiscal", "Nota fiscal"),
@@ -36,6 +33,91 @@ CATEGORIAS_DOCUMENTO = [
     ("Contrato", "Contrato"),
     ("Outros documentos", "Outros documentos"),
 ]
+
+
+class DataBrasileiraField(forms.DateField):
+    def __init__(self, *args, **kwargs):
+        kwargs["input_formats"] = ["%d/%m/%Y"]
+        kwargs["widget"] = forms.DateInput(
+            format="%d/%m/%Y",
+            attrs={
+                "class": "input campo-data-brasileira",
+                "type": "text",
+                "placeholder": "DD/MM/AAAA",
+                "inputmode": "numeric",
+                "maxlength": "10",
+                "autocomplete": "off",
+            },
+        )
+        super().__init__(*args, **kwargs)
+
+
+def validar_arquivo(arquivo):
+    from pathlib import Path
+    from PIL import Image, UnidentifiedImageError
+
+    extensao = Path(arquivo.name).suffix.lower()
+
+    if extensao not in (".pdf", ".jpg", ".jpeg", ".png"):
+        raise forms.ValidationError(
+            "Formato não permitido. Envie PDF, JPG ou PNG."
+        )
+
+    if arquivo.size > 10 * 1024 * 1024:
+        raise forms.ValidationError(
+            "O tamanho máximo permitido é 10 MB por arquivo."
+        )
+
+    try:
+        arquivo.seek(0)
+
+        if extensao == ".pdf":
+            cabecalho = arquivo.read(8)
+
+            if not cabecalho.startswith(b"%PDF-"):
+                raise forms.ValidationError(
+                    "O arquivo não é um PDF válido."
+                )
+        else:
+            with Image.open(arquivo) as imagem:
+                formato = imagem.format
+                imagem.verify()
+
+            esperado = "PNG" if extensao == ".png" else "JPEG"
+
+            if formato != esperado:
+                raise forms.ValidationError(
+                    "O conteúdo não corresponde ao formato da imagem."
+                )
+
+    except (OSError, ValueError, UnidentifiedImageError):
+        raise forms.ValidationError(
+            "Não foi possível validar o arquivo enviado."
+        )
+    finally:
+        arquivo.seek(0)
+
+    return arquivo
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    widget = MultipleFileInput
+
+    def clean(self, data, initial=None):
+        if not data:
+            return []
+
+        if isinstance(data, (list, tuple)):
+            return [
+                super(MultipleFileField, self).clean(arquivo, initial)
+                for arquivo in data
+            ]
+
+        return [super(MultipleFileField, self).clean(data, initial)]
 
 
 class ProdutorForm(forms.ModelForm):
@@ -54,7 +136,6 @@ class ProdutorForm(forms.ModelForm):
 
     class Meta:
         model = Produtor
-
         fields = [
             "nome",
             "cpf_cnpj",
@@ -122,18 +203,28 @@ class ProdutorForm(forms.ModelForm):
 
 class ReceitaForm(forms.ModelForm):
 
+    data = DataBrasileiraField(label="Data")
+
     categoria = forms.ChoiceField(
         label="Categoria",
         choices=CATEGORIAS_RECEITA,
         required=False,
-        widget=forms.Select(
-            attrs={"class": "input"}
+        widget=forms.Select(attrs={"class": "input"})
+    )
+
+    anexos = MultipleFileField(
+        label="Anexar documentos (opcional)",
+        required=False,
+        widget=MultipleFileInput(
+            attrs={
+                "class": "input",
+                "accept": ".pdf,.jpg,.jpeg,.png"
+            }
         )
     )
 
     class Meta:
         model = Receita
-
         fields = [
             "categoria",
             "descricao",
@@ -161,12 +252,6 @@ class ReceitaForm(forms.ModelForm):
                     "min": "0.01"
                 }
             ),
-            "data": forms.DateInput(
-                attrs={
-                    "class": "input",
-                    "type": "date"
-                }
-            ),
         }
 
     def clean_valor(self):
@@ -179,21 +264,35 @@ class ReceitaForm(forms.ModelForm):
 
         return valor
 
+    def clean_anexos(self):
+        arquivos = self.cleaned_data.get("anexos", [])
+        return [validar_arquivo(arquivo) for arquivo in arquivos]
+
 
 class DespesaForm(forms.ModelForm):
+
+    data = DataBrasileiraField(label="Data")
 
     categoria = forms.ChoiceField(
         label="Categoria",
         choices=CATEGORIAS_DESPESA,
         required=False,
-        widget=forms.Select(
-            attrs={"class": "input"}
+        widget=forms.Select(attrs={"class": "input"})
+    )
+
+    anexos = MultipleFileField(
+        label="Anexar documentos (opcional)",
+        required=False,
+        widget=MultipleFileInput(
+            attrs={
+                "class": "input",
+                "accept": ".pdf,.jpg,.jpeg,.png"
+            }
         )
     )
 
     class Meta:
         model = Despesa
-
         fields = [
             "categoria",
             "descricao",
@@ -221,12 +320,6 @@ class DespesaForm(forms.ModelForm):
                     "min": "0.01"
                 }
             ),
-            "data": forms.DateInput(
-                attrs={
-                    "class": "input",
-                    "type": "date"
-                }
-            ),
         }
 
     def clean_valor(self):
@@ -239,21 +332,24 @@ class DespesaForm(forms.ModelForm):
 
         return valor
 
+    def clean_anexos(self):
+        arquivos = self.cleaned_data.get("anexos", [])
+        return [validar_arquivo(arquivo) for arquivo in arquivos]
+
 
 class DocumentoForm(forms.ModelForm):
+
+    data = DataBrasileiraField(label="Data")
 
     categoria = forms.ChoiceField(
         label="Categoria",
         choices=CATEGORIAS_DOCUMENTO,
         required=False,
-        widget=forms.Select(
-            attrs={"class": "input"}
-        )
+        widget=forms.Select(attrs={"class": "input"})
     )
 
     class Meta:
         model = Documento
-
         fields = [
             "nome",
             "data",
@@ -268,12 +364,6 @@ class DocumentoForm(forms.ModelForm):
                 attrs={
                     "class": "input",
                     "placeholder": "Ex.: Nota fiscal de adubo"
-                }
-            ),
-            "data": forms.DateInput(
-                attrs={
-                    "class": "input",
-                    "type": "date"
                 }
             ),
             "valor": forms.NumberInput(
@@ -308,10 +398,6 @@ class DocumentoForm(forms.ModelForm):
         return valor
 
     def clean_arquivo(self):
-        from io import BytesIO
-        from pathlib import Path
-        from PIL import Image, UnidentifiedImageError
-
         arquivo = self.cleaned_data.get("arquivo")
 
         if not arquivo:
@@ -319,46 +405,4 @@ class DocumentoForm(forms.ModelForm):
                 "Selecione um arquivo para enviar."
             )
 
-        extensao = Path(arquivo.name).suffix.lower()
-
-        if extensao not in (".pdf", ".jpg", ".jpeg", ".png"):
-            raise forms.ValidationError(
-                "Formato não permitido. Envie PDF, JPG ou PNG."
-            )
-
-        if arquivo.size > 10 * 1024 * 1024:
-            raise forms.ValidationError(
-                "O tamanho máximo permitido é 10 MB."
-            )
-
-        try:
-            arquivo.seek(0)
-
-            if extensao == ".pdf":
-                cabecalho = arquivo.read(8)
-                if not cabecalho.startswith(b"%PDF-"):
-                    raise forms.ValidationError(
-                        "O arquivo não é um PDF válido."
-                    )
-            else:
-                with Image.open(arquivo) as imagem:
-                    formato = imagem.format
-                    imagem.verify()
-
-                esperado = (
-                    "PNG" if extensao == ".png" else "JPEG"
-                )
-
-                if formato != esperado:
-                    raise forms.ValidationError(
-                        "O conteúdo não corresponde ao formato da imagem."
-                    )
-
-        except (OSError, ValueError, UnidentifiedImageError):
-            raise forms.ValidationError(
-                "Não foi possível validar o arquivo enviado."
-            )
-        finally:
-            arquivo.seek(0)
-
-        return arquivo
+        return validar_arquivo(arquivo)

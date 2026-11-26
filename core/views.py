@@ -1,4 +1,7 @@
+
+import os
 from decimal import Decimal
+
 from django.http import FileResponse, Http404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -13,6 +16,8 @@ def get_produtor(user):
         Produtor,
         usuario=user
     )
+
+
 @login_required
 def visualizar_documento(request, pk):
     documento = get_object_or_404(Documento, pk=pk)
@@ -41,14 +46,14 @@ def visualizar_documento(request, pk):
         )
     except (FileNotFoundError, ValueError):
         raise Http404("Arquivo não encontrado.")
+
+
 @login_required
 def dashboard(request):
 
-    # 1. Administrador
     if request.user.is_superuser:
         return redirect("/admin/")
 
-    # 2. Contabilidade
     if hasattr(request.user, "contabilidade"):
         contabilidade = request.user.contabilidade
 
@@ -57,34 +62,29 @@ def dashboard(request):
             "produtores": contabilidade.produtores.all(),
         })
 
-    # 3. Produtor
     if hasattr(request.user, "produtor"):
         produtor = request.user.produtor
     else:
         return redirect("/admin/")
 
-    # Obtém os filtros
     mes = request.GET.get("mes", "").strip()
     ano = request.GET.get("ano", "").strip()
 
     receitas = Receita.objects.filter(produtor=produtor)
     despesas = Despesa.objects.filter(produtor=produtor)
 
-    # Filtra por ano, quando informado
     if ano.isdigit() and 1 <= int(ano) <= 9999:
         receitas = receitas.filter(data__year=int(ano))
         despesas = despesas.filter(data__year=int(ano))
     else:
         ano = ""
 
-    # Filtra por mês, quando informado
     if mes.isdigit() and 1 <= int(mes) <= 12:
         receitas = receitas.filter(data__month=int(mes))
         despesas = despesas.filter(data__month=int(mes))
     else:
         mes = ""
 
-    # Calcula o resumo financeiro do período
     total_receitas = sum(
         (x.valor for x in receitas),
         Decimal("0")
@@ -110,6 +110,8 @@ def dashboard(request):
         "mes_selecionado": mes,
         "ano_selecionado": ano,
     })
+
+
 @login_required
 def contabilidade_produtor(request, pk):
 
@@ -150,6 +152,7 @@ def contabilidade_produtor(request, pk):
         "saldo": saldo,
     })
 
+
 @login_required
 def relatorio_produtor(request, pk):
 
@@ -159,12 +162,11 @@ def relatorio_produtor(request, pk):
     )
 
     produtor = get_object_or_404(
-        Produtor,
+        contabilidade.produtores,
         pk=pk,
         contabilidades=contabilidade
     )
 
-    # Obtém os filtros informados na página
     mes = request.GET.get("mes", "").strip()
     ano = request.GET.get("ano", "").strip()
 
@@ -172,21 +174,18 @@ def relatorio_produtor(request, pk):
     despesas = Despesa.objects.filter(produtor=produtor)
     documentos = Documento.objects.filter(produtor=produtor)
 
-    # Aplica o filtro por ano
     if ano.isdigit() and 1 <= int(ano) <= 9999:
         receitas = receitas.filter(data__year=int(ano))
         despesas = despesas.filter(data__year=int(ano))
     else:
         ano = ""
 
-    # Aplica o filtro por mês
     if mes.isdigit() and 1 <= int(mes) <= 12:
         receitas = receitas.filter(data__month=int(mes))
         despesas = despesas.filter(data__month=int(mes))
     else:
         mes = ""
 
-    # Calcula os valores do período selecionado
     total_receitas = sum(
         (x.valor for x in receitas),
         Decimal("0")
@@ -211,10 +210,10 @@ def relatorio_produtor(request, pk):
         "ano_selecionado": ano,
     })
 
+
 @login_required
 def cadastro_produtor(request):
 
-    # Apenas produtor pode acessar seu cadastro
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
@@ -247,7 +246,6 @@ def cadastro_produtor(request):
 @login_required
 def receitas(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
@@ -264,19 +262,31 @@ def receitas(request):
 @login_required
 def nova_receita(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
     produtor = request.user.produtor
 
-    form = ReceitaForm(request.POST or None)
+    form = ReceitaForm(
+        request.POST or None,
+        request.FILES or None
+    )
 
     if request.method == "POST" and form.is_valid():
 
         item = form.save(commit=False)
         item.produtor = produtor
         item.save()
+
+        for arquivo in form.cleaned_data.get("anexos", []):
+            Documento.objects.create(
+                produtor=produtor,
+                receita=item,
+                nome=os.path.basename(arquivo.name),
+                data=item.data,
+                categoria="Anexo de receita",
+                arquivo=arquivo
+            )
 
         messages.success(
             request,
@@ -320,7 +330,6 @@ def excluir_receita(request, pk):
 @login_required
 def despesas(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
@@ -337,19 +346,31 @@ def despesas(request):
 @login_required
 def nova_despesa(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
     produtor = request.user.produtor
 
-    form = DespesaForm(request.POST or None)
+    form = DespesaForm(
+        request.POST or None,
+        request.FILES or None
+    )
 
     if request.method == "POST" and form.is_valid():
 
         item = form.save(commit=False)
         item.produtor = produtor
         item.save()
+
+        for arquivo in form.cleaned_data.get("anexos", []):
+            Documento.objects.create(
+                produtor=produtor,
+                despesa=item,
+                nome=os.path.basename(arquivo.name),
+                data=item.data,
+                categoria="Anexo de despesa",
+                arquivo=arquivo
+            )
 
         messages.success(
             request,
@@ -393,7 +414,6 @@ def excluir_despesa(request, pk):
 @login_required
 def documentos(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 
@@ -409,7 +429,6 @@ def documentos(request):
 @login_required
 def novo_documento(request):
 
-    # Apenas produtor
     if not hasattr(request.user, "produtor"):
         return redirect("dashboard")
 

@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block content %}
@@ -9,7 +10,6 @@
 
         {% if produtor.propriedade or produtor.cidade %}
             <p style="color:#667267; margin:0;">
-
                 {% if produtor.propriedade %}
                     {{ produtor.propriedade }}
                 {% endif %}
@@ -21,12 +21,10 @@
                 {% if produtor.cidade %}
                     {{ produtor.cidade }}
                 {% endif %}
-
             </p>
         {% endif %}
     </div>
 </div>
-
 
 <div class="cards">
 
@@ -47,13 +45,11 @@
 
 </div>
 
-
 <div class="panel" style="margin-top:22px;">
 
     <div class="page-title" style="margin-bottom:10px;">
         <div>
             <h2>Receitas</h2>
-
             <p style="color:#667267;">
                 Receitas registradas pelo produtor.
             </p>
@@ -76,6 +72,18 @@
                             · {{ receita.categoria }}
                         {% endif %}
                     </small>
+
+                    {% for documento in receita.documentos.all %}
+                        <div style="margin-top:6px;">
+                            <a
+                                href="{% url 'visualizar_documento' documento.pk %}"
+                                target="_blank"
+                                class="btn"
+                            >
+                                📎 Ver anexo: {{ documento.nome }}
+                            </a>
+                        </div>
+                    {% endfor %}
                 </div>
 
                 <strong>
@@ -96,13 +104,11 @@
 
 </div>
 
-
 <div class="panel" style="margin-top:18px;">
 
     <div class="page-title" style="margin-bottom:10px;">
         <div>
             <h2>Despesas</h2>
-
             <p style="color:#667267;">
                 Despesas registradas pelo produtor.
             </p>
@@ -125,6 +131,18 @@
                             · {{ despesa.categoria }}
                         {% endif %}
                     </small>
+
+                    {% for documento in despesa.documentos.all %}
+                        <div style="margin-top:6px;">
+                            <a
+                                href="{% url 'visualizar_documento' documento.pk %}"
+                                target="_blank"
+                                class="btn"
+                            >
+                                📎 Ver anexo: {{ documento.nome }}
+                            </a>
+                        </div>
+                    {% endfor %}
                 </div>
 
                 <strong>
@@ -144,7 +162,6 @@
     {% endif %}
 
 </div>
-
 
 <div class="panel" style="margin-top:18px;">
 
@@ -176,13 +193,13 @@
                     </small>
                 </div>
 
-             <a
-    class="btn"
-    href="{% url 'visualizar_documento' documento.pk %}"
-    target="_blank"
->
-    Ver documento
-</a>
+                <a
+                    class="btn"
+                    href="{% url 'visualizar_documento' documento.pk %}"
+                    target="_blank"
+                >
+                    Ver documento
+                </a>
 
             </div>
 
@@ -197,7 +214,6 @@
     {% endif %}
 
 </div>
-
 
 <div class="quick">
 

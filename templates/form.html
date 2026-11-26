@@ -1,24 +1,111 @@
+
 {% extends "base.html" %}
 {% block content %}
 <div class="form-card">
-<div class="form-heading">
-    <span class="eyebrow">CampoFácil</span>
-    <h1>{{ titulo }}</h1>
-    {% if titulo == "Meu cadastro" %}<p>Preencha seus dados para deixar seu perfil completo e facilitar a organização das informações da propriedade.</p>{% endif %}
+    <div class="form-heading">
+        <span class="eyebrow">CampoFácil</span>
+        <h1>{{ titulo }}</h1>
+        {% if titulo == "Meu cadastro" %}
+        <p>Preencha seus dados para deixar seu perfil completo e facilitar a organização das informações da propriedade.</p>
+        {% endif %}
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="form-grid">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for field in form %}
+        <div class="field{% if field.name == 'observacao' %} field-full{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+            <small class="help">{{ field.help_text }}</small>
+            {% endif %}
+            {% if field.errors %}
+            <div class="erro">{{ field.errors }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="actions">
+            <a class="btn" href="{{ voltar }}">Voltar</a>
+            <button class="btn primary">Salvar</button>
+        </div>
+    </form>
 </div>
-<form method="post" enctype="multipart/form-data" class="form-grid">
-{% csrf_token %}
-{{ form.non_field_errors }}
-{% for field in form %}
-<div class="field{% if field.name == "observacao" %} field-full{% endif %}">
-<label for="{{ field.id_for_label }}">{{ field.label }}</label>
-{{ field }}
-{% if field.help_text %}<small class="help">{{ field.help_text }}</small>{% endif %}
-{% if field.errors %}<div class="erro">{{ field.errors }}</div>{% endif %}
-</div>
-{% endfor %}
-<div class="actions">
-    <a class="btn" href="{{ voltar }}">← Voltar</a>
-    <button class="btn primary">Salvar</button>
-</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const campos = document.querySelectorAll(".campo-data-brasileira");
+
+    campos.forEach(function (campo) {
+        const grupo = document.createElement("div");
+        grupo.style.display = "flex";
+        grupo.style.alignItems = "center";
+        grupo.style.gap = "8px";
+
+        campo.parentNode.insertBefore(grupo, campo);
+        grupo.appendChild(campo);
+
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.textContent = "📅";
+        botao.title = "Selecionar data no calendário";
+        botao.setAttribute("aria-label", "Abrir calendário");
+        botao.style.padding = "8px 12px";
+        botao.style.cursor = "pointer";
+
+        grupo.appendChild(botao);
+
+        const calendario = document.createElement("input");
+        calendario.type = "date";
+        calendario.style.position = "absolute";
+        calendario.style.opacity = "0";
+        calendario.style.pointerEvents = "none";
+        calendario.style.width = "1px";
+        calendario.style.height = "1px";
+
+        grupo.appendChild(calendario);
+
+        campo.addEventListener("input", function () {
+            let numeros = campo.value.replace(/\D/g, "").slice(0, 8);
+
+            if (numeros.length > 4) {
+                numeros = numeros.replace(
+                    /^(\d{2})(\d{2})(\d+)/,
+                    "$1/$2/$3"
+                );
+            } else if (numeros.length > 2) {
+                numeros = numeros.replace(
+                    /^(\d{2})(\d+)/,
+                    "$1/$2"
+                );
+            }
+
+            campo.value = numeros;
+        });
+
+        botao.addEventListener("click", function () {
+            try {
+                if (typeof calendario.showPicker === "function") {
+                    calendario.showPicker();
+                } else {
+                    calendario.focus();
+                    calendario.click();
+                }
+            } catch (erro) {
+                calendario.focus();
+                calendario.click();
+            }
+        });
+
+        calendario.addEventListener("change", function () {
+            if (!calendario.value) return;
+
+            const partes = calendario.value.split("-");
+            campo.value = partes[2] + "/" + partes[1] + "/" + partes[0];
+        });
+    });
+});
+</script>
 {% endblock %}
